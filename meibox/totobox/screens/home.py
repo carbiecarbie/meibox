@@ -9,6 +9,8 @@ from ..stats import es_time, when
 CARD_Y, CARD_H = 320, 118
 CARDS = [(14, 239), (263, 177), (450, 176)]  # x, width (grid 1.35fr 1fr 1fr, gap 10)
 BUBBLE = (150, 46, 200)  # x, y, width
+NINA = (34, 150, 128)          # Nina's face: x, y, width (only after the L1+R1 secret)
+NINA_BUBBLE = (176, 166, 168)  # her balloon, tail pointing left at her
 HOME_BG = [([(0, (20, 14, 26, 0)), (0.45, (20, 14, 26, 0)), (0.78, (20, 14, 26, 235)), (1, (20, 14, 26, 235))],
             False, (0, 0, 640, 480))]
 
@@ -78,7 +80,7 @@ class Home:
         self.refresh()
 
     def next_wake(self):
-        return None
+        return self.app.nina.next_wake(time.monotonic())
 
     def handle(self, a):
         self.notice = None
@@ -105,6 +107,7 @@ class Home:
         chrome.background(g, "home", 0, HOME_BG)
         chrome.topbar(g, self.app.status, self.app.mascot)
         self._bubble(g)
+        self._nina(g)
         for i, (x, w) in enumerate(CARDS):
             self._card(g, i, x, w)
         chrome.hints(g, [("A", t("hint.open")), ("SELECT", t("hint.ficha")), ("START", t("hint.settings")),
@@ -112,22 +115,49 @@ class Home:
 
     def _bubble(self, g):
         text, small = self.notice or self.line or self._default_line()
-        x, y, w = BUBBLE
+        self._speech(g, BUBBLE, text, small, "right")
+
+    def _speech(self, g, box, text, small, tail):
+        x, y, w = box
         lines = g.wrap(T.FONT_BOLD, 15, text, w - 24, 3)
         h = 14 + len(lines) * 19 + (18 if small else 0)
+        lx = x if tail == "right" else x - 12   # the layer also holds the tail
 
         def draw(gg):
             gg.rrect(x, y + 4, w, h, 14, (0, 0, 0), 90)       # drop shadow
             gg.rrect(x, y, w, h, 14, T.INK)
             from .. import sdl as S
-            S.gfx.filledTrigonRGBA(gg.ren, x + w - 1 - gg.ox, y + 26 - gg.oy, x + w + 10 - gg.ox, y + 34 - gg.oy,
-                                   x + w - 1 - gg.ox, y + 42 - gg.oy, *T.INK, 255)
+            if tail == "right":
+                tri = (x + w - 1, y + 26, x + w + 10, y + 34, x + w - 1, y + 42)
+            else:
+                tri = (x + 1, y + 26, x - 10, y + 34, x + 1, y + 42)
+            S.gfx.filledTrigonRGBA(gg.ren, tri[0] - gg.ox, tri[1] - gg.oy, tri[2] - gg.ox, tri[3] - gg.oy,
+                                   tri[4] - gg.ox, tri[5] - gg.oy, *T.INK, 255)
             S.sdl.SDL_SetRenderDrawBlendMode(gg.ren, S.BLENDMODE_BLEND)
             for k, line in enumerate(lines):
                 gg.text(x + 12, y + 8 + k * 19, line, T.FONT_BOLD, 15, T.DARK_TEXT)
             if small:
                 gg.text(x + 12, y + 10 + len(lines) * 19, small, T.FONT_TEXT, 12, (107, 88, 112), max_w=w - 24)
-        g.layer(("bubble", text, small), x, y, w + 12, h + 6, draw)
+        g.layer(("bubble", tail, text, small), lx, y, w + 12, h + 6, draw)
+
+    def _nina(self, g):
+        """Nina's face (photo sticker, like Mei's) and, for a few seconds, her balloon."""
+        now = time.monotonic()
+        if not self.app.nina.visible(now):
+            return
+        face = g.image(T.NINA)
+        if not face:
+            return
+        from .. import sdl as S
+        x, y, w = NINA
+        h = round(w * face[2] / face[1])
+        S.sdl.SDL_SetTextureColorMod(face[0], 10, 0, 20)   # soft shadow, as on Mei's photo
+        g.blit(face[0], x + 2, y + 6, w, h, alpha=110)
+        S.sdl.SDL_SetTextureColorMod(face[0], 255, 255, 255)
+        g.blit(face[0], x, y, w, h)
+        text = self.app.nina.speech(now)
+        if text:
+            self._speech(g, NINA_BUBBLE, text, None, "left")
 
     def _default_line(self):
         return (t("home.fallback", n=i18n.num(self.n_games)), None)

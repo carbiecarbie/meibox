@@ -12,6 +12,7 @@ DEFAULTS = {
     "roulette_accepted": 0,
     "roulette_systems": None,  # None = every console except Ports; else a list of console paths
     "player_name": "",       # "Como a Mei te chama"; empty = no name (read by the copilot too)
+    "nina": False,           # Nina is on the home screen (L1+R1 held 10 s toggles it)
 }
 
 

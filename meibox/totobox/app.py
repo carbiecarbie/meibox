@@ -10,6 +10,7 @@ from .gfx import Gfx
 from .i18n import t
 from .index import Index
 from .input import Input
+from .nina import NinaState, ShoulderHold
 from .phrases import Phrases
 from .screens.ficha import Ficha
 from .screens.home import Home
@@ -66,6 +67,8 @@ class App:
         self.stack = []
         self.modal = None
         self.konami = KonamiWatcher()
+        self.nina = NinaState(bool(self.settings["nina"]))
+        self.nina_hold = ShoulderHold()
         self.running = True
         self.script = list(script or [])
         self.shot_dir = shot_dir
@@ -163,7 +166,7 @@ class App:
             if self.script:
                 dirty = self._script_step() or dirty
                 continue
-            wake = self.screen.next_wake()
+            wake = self._next_wake()
             wait = STATUS_REFRESH_MS
             if wake:
                 wait = max(0, min(wait, int((wake - time.monotonic()) * 1000)))
@@ -172,6 +175,8 @@ class App:
                 self.running = False
             for a in actions:
                 self._handle(a)
+                dirty = True
+            if self._nina_tick():
                 dirty = True
             if wake and time.monotonic() >= wake:
                 dirty = True
@@ -204,6 +209,9 @@ class App:
         if item == "mem":
             self.report.setdefault("mem", []).append(rss_mb())
             return False
+        if item == "nina":                    # dev: same as holding L1+R1 for 10 s
+            self.toggle_nina()
+            return True
         if item == "quit":
             self.running = False
             return False
@@ -280,6 +288,23 @@ class App:
         self.sound("meow")
         self.stack.append(video)
         return True
+
+    def _next_wake(self):
+        wakes = [w for w in (self.screen.next_wake(), self.nina_hold.next_wake()) if w]
+        return min(wakes) if wakes else None
+
+    def _nina_tick(self):
+        """L1+R1 held for 10 s on the home screen brings Nina in, or sends her away."""
+        allowed = isinstance(self.screen, Home) and not self.modal and os.path.exists(T.NINA)
+        if self.nina_hold.update(allowed and self.input.both_shoulders(), time.monotonic()):
+            self.toggle_nina()
+            return True
+        return False
+
+    def toggle_nina(self):
+        here = self.nina.toggle(time.monotonic(), t("nina.hello"), t("nina.bye"))
+        self.settings["nina"] = here
+        self.sound("meow")
 
     def stop(self):
         self.running = False

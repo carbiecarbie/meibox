@@ -28,3 +28,4 @@ NAME = "MEIBOX"
 BACKGROUND = os.path.join(ASSETS, "meibox", "fundo-meibox.jpg")
 MASCOT = os.path.join(ASSETS, "meibox", "mascote-mei.png")  # Mei's face sticker, made in tools/meibox_studio.html
 MEI_VIDEO = os.path.join(ASSETS, "meibox", "mei-brincando.meiv")  # Konami easter egg, tools/make_mei_video.py
+NINA = os.path.join(ASSETS, "meibox", "nina.png")  # L1+R1 for 10 s, cut out in tools/nina_studio.html

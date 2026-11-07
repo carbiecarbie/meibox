@@ -19,7 +19,7 @@
 # guarda a chave fora do cartão e escolhe o modelo. O registro fica em ultimo-log.txt, ao lado,
 # e nunca contém a chave.
 set -u
-VERSAO=0.2.0
+VERSAO=0.2.1
 DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 CARTAO="$(dirname "$DIR")"
 ARQ_CHAVE="$CARTAO/chave-da-ia.txt"

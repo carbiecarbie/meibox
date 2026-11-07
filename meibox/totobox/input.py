@@ -12,6 +12,7 @@ BUTTONS = {S.BTN_A: "a", S.BTN_B: "b", S.BTN_X: "x", S.BTN_Y: "y", S.BTN_START: 
            S.BTN_BACK: "select", S.BTN_LSHOULDER: "l1", S.BTN_RSHOULDER: "r1",
            S.BTN_DPUP: "up", S.BTN_DPDOWN: "down", S.BTN_DPLEFT: "left", S.BTN_DPRIGHT: "right"}
 REPEATABLE = {"up", "down", "left", "right", "l1", "r1"}
+SHOULDERS = {"l1", "r1"}
 REPEAT_DELAY, REPEAT_EVERY = 0.30, 0.06
 AXIS_ON, AXIS_OFF = 16000, 8000
 GAMECONTROLLER_DB = "/opt/inttools/gamecontrollerdb.txt"
@@ -21,6 +22,7 @@ class Input:
     def __init__(self):
         self.pads = []
         self.held = None          # (action, next_fire_time)
+        self.down = set()         # buttons pressed right now (not the stick)
         self.axis_dir = {S.AXIS_LEFTX: None, S.AXIS_LEFTY: None}
         self.ev = C.create_string_buffer(S.EVENT_SIZE)
         self.info = []
@@ -30,6 +32,7 @@ class Input:
         if rw:
             S.sdl.SDL_GameControllerAddMappingsFromRW(rw, 1)
         self.pads, self.info, self.held = [], [], None
+        self.down = set()
         for i in range(S.sdl.SDL_NumJoysticks()):
             guid = bytes(S.sdl.SDL_JoystickGetDeviceGUID(i).data).hex()
             name = (S.sdl.SDL_JoystickNameForIndex(i) or b"?").decode(errors="replace")
@@ -45,6 +48,11 @@ class Input:
             S.sdl.SDL_GameControllerClose(p)
         self.pads = []
         self.held = None
+        self.down = set()
+
+    def both_shoulders(self):
+        """L1 and R1 held together (Nina's secret)."""
+        return SHOULDERS <= self.down
 
     def timeout_ms(self, idle_ms):
         if self.held:
@@ -73,8 +81,13 @@ class Input:
                 action = BUTTONS.get(button)
                 if action:
                     if etype == S.CONTROLLERBUTTONDOWN:
-                        self._press(action, out)
+                        self.down.add(action)
+                        if self.both_shoulders() and action in SHOULDERS:
+                            self.held = None      # holding both: no paging, no repeat clicks
+                        else:
+                            self._press(action, out)
                     else:
+                        self.down.discard(action)
                         self._release(action)
             elif etype == S.CONTROLLERAXISMOTION:
                 axis = self.ev.raw[12]

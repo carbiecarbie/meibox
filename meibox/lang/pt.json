@@ -105,5 +105,7 @@
   "pname.limit": "até {n} letras",
   "pname.position": "Posição",
   "pname.save": "Salvar",
-  "pname.erase": "Apagar"
+  "pname.erase": "Apagar",
+  "nina.hello": "Oi, Mei, eu vim aqui cuidar de você.",
+  "nina.bye": "Adeus, Mei."
 }
